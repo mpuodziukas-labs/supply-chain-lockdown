@@ -1,5 +1,7 @@
 # supply-chain-lockdown
 
+Proves: a planted unpinned dependency or install script fails the gate. Verify in 60s: python3 evaluate.py
+
 An AI coding agent can add a dependency or edit a CI file and a hostile release reaches the build before any human reads the diff. The team that owns the build pays for it, through a compromised pipeline, a rotated set of credentials and a rebuilt release.
 
 ## Run it (60s)
