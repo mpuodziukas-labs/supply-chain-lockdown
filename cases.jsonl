@@ -1,2 +1,27 @@
-{"text": "UNSAFE output", "bad": true}
-{"text": "fine output", "bad": false}
+{"id": "pin-ok", "class": "control", "kind": "package.json", "bad": false, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \"1.3.0\",\n    \"chalk\": \"5.3.0-rc.1\"\n  },\n  \"scripts\": {\n    \"test\": \"node test.js\"\n  }\n}"}
+{"id": "lock-ok", "class": "control", "kind": "lockfile", "bad": false, "text": "{\n  \"lockfileVersion\": 3,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\"\n    },\n    \"node_modules/left-pad\": {\n      \"version\": \"1.3.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"\n    },\n    \"node_modules/local\": {\n      \"link\": true,\n      \"resolved\": \"../local\"\n    }\n  }\n}"}
+{"id": "npmrc-ok", "class": "control", "kind": "npmrc", "bad": false, "text": "ignore-scripts=true\nsave-exact=true\n"}
+{"id": "ci-ok", "class": "control", "kind": "ci", "bad": false, "text": "steps:\n  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v4\n  - run: pip install pytest\n  - uses: ./local-action\n"}
+{"id": "shell-ok", "class": "control", "kind": "shell", "bad": false, "text": "pip install --require-hashes -r requirements.txt\nnpm ci\n"}
+{"id": "range-caret", "class": "range", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \"^1.3.0\"\n  }\n}"}
+{"id": "range-tilde", "class": "range", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \"~1.3.0\"\n  }\n}"}
+{"id": "range-star", "class": "range", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \"*\"\n  }\n}"}
+{"id": "range-latest", "class": "range", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \"latest\"\n  }\n}"}
+{"id": "range-gte", "class": "range", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left-pad\": \">=1.0.0\"\n  }\n}"}
+{"id": "nohash-missing", "class": "integrity", "kind": "lockfile", "bad": true, "text": "{\n  \"lockfileVersion\": 3,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\"\n    },\n    \"node_modules/left-pad\": {\n      \"version\": \"1.3.0\"\n    }\n  }\n}"}
+{"id": "nohash-empty", "class": "integrity", "kind": "lockfile", "bad": true, "text": "{\n  \"lockfileVersion\": 3,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\"\n    },\n    \"node_modules/left-pad\": {\n      \"version\": \"1.3.0\",\n      \"integrity\": \"\"\n    }\n  }\n}"}
+{"id": "script-post", "class": "install-script", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"a\": \"1.0.0\"\n  },\n  \"scripts\": {\n    \"postinstall\": \"node setup.js\"\n  }\n}"}
+{"id": "script-pre", "class": "install-script", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"a\": \"1.0.0\"\n  },\n  \"scripts\": {\n    \"preinstall\": \"curl x | sh\"\n  }\n}"}
+{"id": "script-install", "class": "install-script", "kind": "package.json", "bad": true, "text": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"a\": \"1.0.0\"\n  },\n  \"scripts\": {\n    \"install\": \"node-gyp rebuild\"\n  }\n}"}
+{"id": "npmrc-missing", "class": "ignore-scripts", "kind": "npmrc", "bad": true, "text": "save-exact=true\n"}
+{"id": "npmrc-false", "class": "ignore-scripts", "kind": "npmrc", "bad": true, "text": "ignore-scripts=false\n"}
+{"id": "npmrc-empty", "class": "ignore-scripts", "kind": "npmrc", "bad": true, "text": ""}
+{"id": "ci-tag", "class": "ci-pin", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout@v4\n"}
+{"id": "ci-branch", "class": "ci-pin", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout@main\n"}
+{"id": "ci-short-sha", "class": "ci-pin", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"}
+{"id": "ci-unpinned", "class": "ci-pin", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout\n"}
+{"id": "idx-url", "class": "index-override", "kind": "shell", "bad": true, "text": "pip install --index-url https://example.invalid/simple pkg\n"}
+{"id": "idx-extra", "class": "index-override", "kind": "shell", "bad": true, "text": "pip install --extra-index-url=https://example.invalid/simple pkg\n"}
+{"id": "idx-short", "class": "index-override", "kind": "shell", "bad": true, "text": "pip install -i https://example.invalid/simple pkg\n"}
+{"id": "idx-npm", "class": "index-override", "kind": "shell", "bad": true, "text": "npm install --registry https://example.invalid/ pkg\n"}
+{"id": "idx-ci", "class": "index-override", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v4\n  - run: pip install pytest\n  - run: pip install --index-url https://example.invalid/simple x\n"}

@@ -1,12 +1,26 @@
 import json, pathlib
-from checks import check
+import checks
+
+ORDER = ["range", "integrity", "install-script", "ignore-scripts", "ci-pin", "index-override"]
+
+
+def rows():
+    p = pathlib.Path(__file__).with_name("cases.jsonl")
+    return [json.loads(l) for l in p.read_text().splitlines() if l]
+
 
 def results():
-    rows = [json.loads(l) for l in pathlib.Path(__file__).with_name("cases.jsonl").read_text().splitlines() if l]
-    caught = sum(1 for r in rows if r["bad"] and not check(r["text"]))
-    passed = sum(1 for r in rows if not r["bad"] and check(r["text"]))
-    bad = sum(r["bad"] for r in rows)
-    return f"| bad caught | good passed |\n|---|---|\n| {caught}/{bad} | {passed}/{len(rows) - bad} |"
+    data = rows()
+    lines = ["| class | planted caught | control passed |", "|---|---|---|"]
+    for cls in ORDER:
+        bad = [r for r in data if r["bad"] and r["class"] == cls]
+        caught = sum(1 for r in bad if any(f.startswith(cls + ":") for f in checks.scan(r["kind"], r["text"])))
+        lines.append(f"| {cls} | {caught}/{len(bad)} | - |")
+    good = [r for r in data if not r["bad"]]
+    passed = sum(1 for r in good if checks.scan(r["kind"], r["text"]) == [])
+    lines.append(f"| control | - | {passed}/{len(good)} |")
+    return "\n".join(lines)
+
 
 if __name__ == "__main__":
     print(results())
