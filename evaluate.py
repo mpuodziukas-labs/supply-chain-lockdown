@@ -1,5 +1,6 @@
 import json, pathlib
 import checks
+import sys
 
 ORDER = ["range", "integrity", "install-script", "ignore-scripts", "ci-pin", "index-override"]
 
@@ -23,4 +24,7 @@ def results():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print("evaluate: unexpected argument: " + sys.argv[1], file=sys.stderr)
+        sys.exit(2)
     print(results())
