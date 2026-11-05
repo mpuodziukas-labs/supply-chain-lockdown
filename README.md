@@ -2,6 +2,8 @@
 
 Proves: a planted unpinned dependency or install script fails the gate. Verify in 60s: python3 evaluate.py
 
+Where this fits: NIST SP 800-53 Rev. 5 families Configuration Management; Supply Chain Risk Management (family names only, no control text claimed). Sources in SOURCES.md.
+
 An AI coding agent can add a dependency or edit a CI file and a hostile release reaches the build before any human reads the diff. The team that owns the build pays for it, through a compromised pipeline, a rotated set of credentials and a rebuilt release.
 
 ## Ticket
