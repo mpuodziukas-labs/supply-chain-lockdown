@@ -4,7 +4,7 @@ Problem: show, with synthetic requirements files and shell or CI pip commands, t
 
 Audience: reviewers who want a runnable check of the idea, not a package manager.
 
-This section covers the pip classes only. The npm and CI classes are described in README.md.
+Only the pip classes are specified here. The npm and CI classes are described in README.md.
 
 ## Fixed parameters
 
