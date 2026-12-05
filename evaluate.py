@@ -2,7 +2,8 @@ import json, pathlib
 import checks
 import sys
 
-ORDER = ["range", "integrity", "install-script", "ignore-scripts", "ci-pin", "index-override"]
+ORDER = ["range", "integrity", "install-script", "ignore-scripts", "ci-pin", "index-override",
+         "pip-unpinned", "pip-no-hash", "pip-index-override", "pip-url-install", "pip-cmd-no-require-hashes"]
 
 
 def rows():

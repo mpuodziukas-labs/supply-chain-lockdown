@@ -119,10 +119,11 @@ def test_r3_default_index_is_green():
 def test_r4_url_vcs_and_archive_are_red_unless_hashed():
     for spec in ["git+https://example.invalid/x.git", "git+ssh://git@example.invalid/x.git@v1", "x @ https://example.invalid/x.zip",
                  "https://example.invalid/x-1.0.tgz", "./x-1.0.tar.gz", "dist/x-1.0-py3-none-any.whl", "file:///tmp/x",
-                 "-e git+https://example.invalid/x.git#egg=x", "--editable git+https://example.invalid/x.git#egg=x"]:
+                 "-e git+https://example.invalid/x.git#egg=x", "-e file:./x", "--editable git+https://example.invalid/x.git#egg=x"]:
         only("requirements", spec + "\n", "pip-url-install")
         assert fnd("requirements", f"{spec} --hash=sha256:{H}\n") == []
     only("pip-cmd", "pip install https://example.invalid/x.zip\n", "pip-url-install")
+    assert fnd("pip-cmd", f"pip install https://example.invalid/x.zip --hash=sha256:{H}\n") == []
 
 
 def test_r4_url_in_a_value_flag_is_not_an_install_target():
@@ -150,6 +151,10 @@ def test_r6_lookalikes_stay_green():
     assert fnd("requirements", text) == []
     assert fnd("pip-cmd", "# pip install -r r.txt\necho ok\n") == []
     assert fnd("pip-cmd", "echo pip is great\n") == []
+
+
+def test_r6_comment_line_ending_in_backslash_does_not_hide_the_next_line():
+    only("requirements", "# note \\\nrequests>=2\n", "pip-unpinned")
 
 
 def test_r6_url_fragment_hash_sign_is_not_a_comment():
