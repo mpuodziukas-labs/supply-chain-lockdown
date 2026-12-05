@@ -25,3 +25,34 @@
 {"id": "idx-short", "class": "index-override", "kind": "shell", "bad": true, "text": "pip install -i https://example.invalid/simple pkg\n"}
 {"id": "idx-npm", "class": "index-override", "kind": "shell", "bad": true, "text": "npm install --registry https://example.invalid/ pkg\n"}
 {"id": "idx-ci", "class": "index-override", "kind": "ci", "bad": true, "text": "steps:\n  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v4\n  - run: pip install pytest\n  - run: pip install --index-url https://example.invalid/simple x\n"}
+{"id": "pipok-pinned", "class": "control", "kind": "requirements", "bad": false, "text": "requests==2.31.0\nflask==3.0.0\n"}
+{"id": "pipok-hashed", "class": "control", "kind": "requirements", "bad": false, "text": "requests==2.31.0 \\\n    --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nflask==3.0.0 --hash=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"}
+{"id": "pipok-lookalike", "class": "control", "kind": "requirements", "bad": false, "text": "# requests>=2\n-r other.txt\n-c constraints.txt\n--index-url https://pypi.org/simple\nrequests==2.31.0  # pinned\n"}
+{"id": "pipok-marker", "class": "control", "kind": "requirements", "bad": false, "text": "requests==2.31.0 ; python_version >= \"3.9\"\n"}
+{"id": "pipok-url-hashed", "class": "control", "kind": "requirements", "bad": false, "text": "x @ https://example.invalid/x-1.0.tar.gz --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"}
+{"id": "pipok-cmd", "class": "control", "kind": "pip-cmd", "bad": false, "text": "# pip install -r legacy.txt\npip install --require-hashes -r requirements.txt\npip install pytest\n"}
+{"id": "pipok-cmd-ci", "class": "control", "kind": "pip-cmd", "bad": false, "text": "steps:\n  - run: pip install --require-hashes -r requirements.txt\n  - run: echo \"pip is great\"\n  - run: python3 -m pip install --index-url https://pypi.org/simple/ --require-hashes -r r.txt\n"}
+{"id": "pipu-bare", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests\n"}
+{"id": "pipu-gte", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests>=2.0\n"}
+{"id": "pipu-compat", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests~=2.31\n"}
+{"id": "pipu-star", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests==2.*\n"}
+{"id": "pipu-hashed-range", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests>=2.0 --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"}
+{"id": "pipn-missing", "class": "pip-no-hash", "kind": "requirements", "bad": true, "text": "requests==2.31.0 --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nflask==3.0.0\n"}
+{"id": "pipn-flag", "class": "pip-no-hash", "kind": "requirements", "bad": true, "text": "--require-hashes\nrequests==2.31.0\n"}
+{"id": "pipn-md5", "class": "pip-no-hash", "kind": "requirements", "bad": true, "text": "requests==2.31.0 --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nflask==3.0.0 --hash=md5:cccccccccccccccccccccccccccccccc\n"}
+{"id": "pipn-short", "class": "pip-no-hash", "kind": "requirements", "bad": true, "text": "requests==2.31.0 --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nflask==3.0.0 --hash=sha256:abcd\n"}
+{"id": "pipi-url", "class": "pip-index-override", "kind": "requirements", "bad": true, "text": "--index-url https://example.invalid/simple\nrequests==2.31.0\n"}
+{"id": "pipi-extra", "class": "pip-index-override", "kind": "requirements", "bad": true, "text": "--extra-index-url=https://example.invalid/simple\nrequests==2.31.0\n"}
+{"id": "pipi-short", "class": "pip-index-override", "kind": "requirements", "bad": true, "text": "-i https://example.invalid/simple\nrequests==2.31.0\n"}
+{"id": "pipi-cmd", "class": "pip-index-override", "kind": "pip-cmd", "bad": true, "text": "pip install --extra-index-url https://example.invalid/simple --require-hashes -r r.txt\n"}
+{"id": "pipi-cmd-ci", "class": "pip-index-override", "kind": "pip-cmd", "bad": true, "text": "steps:\n  - run: pip install -i https://example.invalid/simple pytest==8.0.0\n"}
+{"id": "pipl-git", "class": "pip-url-install", "kind": "requirements", "bad": true, "text": "git+https://example.invalid/x.git@0123abc#egg=x\n"}
+{"id": "pipl-direct", "class": "pip-url-install", "kind": "requirements", "bad": true, "text": "x @ https://example.invalid/x-1.0.tar.gz\n"}
+{"id": "pipl-local", "class": "pip-url-install", "kind": "requirements", "bad": true, "text": "./dist/x-1.0-py3-none-any.whl\n"}
+{"id": "pipl-editable", "class": "pip-url-install", "kind": "requirements", "bad": true, "text": "-e git+https://example.invalid/x.git#egg=x\n"}
+{"id": "pipl-cmd", "class": "pip-url-install", "kind": "pip-cmd", "bad": true, "text": "pip install git+https://example.invalid/x.git\n"}
+{"id": "pipc-plain", "class": "pip-cmd-no-require-hashes", "kind": "pip-cmd", "bad": true, "text": "pip install -r requirements.txt\n"}
+{"id": "pipc-long", "class": "pip-cmd-no-require-hashes", "kind": "pip-cmd", "bad": true, "text": "pip3 install --requirement requirements.txt\n"}
+{"id": "pipc-python", "class": "pip-cmd-no-require-hashes", "kind": "pip-cmd", "bad": true, "text": "python3 -m pip install -r requirements.txt\n"}
+{"id": "pipc-ci", "class": "pip-cmd-no-require-hashes", "kind": "pip-cmd", "bad": true, "text": "steps:\n  - run: pip install -r requirements.txt\n"}
+{"id": "pipc-chain", "class": "pip-cmd-no-require-hashes", "kind": "pip-cmd", "bad": true, "text": "pip install --require-hashes -r a.txt && pip install -r b.txt\n"}

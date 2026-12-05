@@ -11,7 +11,9 @@ def verdict(row):
     return checks.scan(row["kind"], row["text"])
 
 def test_every_class_is_planted():
-    assert CLASSES == ["ci-pin", "ignore-scripts", "index-override", "install-script", "integrity", "range"]
+    assert CLASSES == sorted(["ci-pin", "ignore-scripts", "index-override", "install-script", "integrity", "range",
+                              "pip-unpinned", "pip-no-hash", "pip-index-override", "pip-url-install",
+                              "pip-cmd-no-require-hashes"])
 
 @pytest.mark.parametrize("row", [r for r in ROWS if not r["bad"]], ids=lambda r: r["id"])
 def test_control_is_green(row):
@@ -60,3 +62,162 @@ def test_mutant_npmrc_check_disabled(monkeypatch):
     real = evaluate.results()
     monkeypatch.setitem(checks.CHECKS, "npmrc", lambda text: [])
     assert evaluate.results() != real
+
+
+# ---- pip section: the number in each test name is the requirement in SPEC.md ----
+H = "a" * 64
+
+
+def fnd(kind, text):
+    return checks.scan(kind, text)
+
+
+def only(kind, text, cls, n=1):
+    found = fnd(kind, text)
+    assert len(found) == n and all(f.startswith(cls + ":") for f in found), found
+
+
+def test_r1_unpinned_flags_every_non_exact_form():
+    for line in ["requests", "requests>=2", "requests~=2.31", "requests<3", "requests!=2.0", "requests==2.*", "requests[socks]>=2"]:
+        only("requirements", line + "\n", "pip-unpinned")
+    only("requirements", f"requests>=2 --hash=sha256:{H}\n", "pip-unpinned")
+
+
+def test_r1_exact_pin_is_green():
+    assert fnd("requirements", "requests==2.31.0\nrequests[socks]==2.31.0\n") == []
+
+
+def test_r2_no_hash_only_in_hash_mode():
+    only("requirements", f"a==1 --hash=sha256:{H}\nb==2\n", "pip-no-hash")
+    only("requirements", "--require-hashes\nb==2\n", "pip-no-hash")
+    assert fnd("requirements", "a==1\nb==2\n") == []
+
+
+def test_r2_wrong_algorithm_or_short_digest_does_not_count():
+    only("requirements", f"a==1 --hash=sha256:{H}\nb==2 --hash=md5:{'c' * 32}\n", "pip-no-hash")
+    only("requirements", f"a==1 --hash=sha256:{H}\nb==2 --hash=sha256:{H[:63]}\n", "pip-no-hash")
+    only("requirements", f"a==1 --hash=sha256:{H}\nb==2 --hash=sha256:{H.upper()}\n", "pip-no-hash")
+
+
+def test_r2_hash_on_continuation_line_counts():
+    assert fnd("requirements", f"a==1 \\\n    --hash=sha256:{H}\n") == []
+
+
+def test_r3_index_flags_off_default_are_red_in_both_kinds():
+    x = "https://example.invalid/simple"
+    for flag in [f"--index-url {x}", f"--index-url={x}", f"--extra-index-url {x}", f"--extra-index-url={x}", f"-i {x}"]:
+        only("requirements", flag + "\nrequests==2.31.0\n", "pip-index-override")
+        only("pip-cmd", f"pip install {flag} requests==2.31.0\n", "pip-index-override")
+
+
+def test_r3_default_index_is_green():
+    for url in ["https://pypi.org/simple", "https://pypi.org/simple/", "HTTPS://PyPI.org/simple"]:
+        assert fnd("requirements", f"--index-url {url}\nrequests==2.31.0\n") == []
+        assert fnd("pip-cmd", f"pip install -i {url} requests==2.31.0\n") == []
+
+
+def test_r4_url_vcs_and_archive_are_red_unless_hashed():
+    for spec in ["git+https://example.invalid/x.git", "git+ssh://git@example.invalid/x.git@v1", "x @ https://example.invalid/x.zip",
+                 "https://example.invalid/x-1.0.tgz", "./x-1.0.tar.gz", "dist/x-1.0-py3-none-any.whl", "file:///tmp/x",
+                 "-e git+https://example.invalid/x.git#egg=x", "--editable git+https://example.invalid/x.git#egg=x"]:
+        only("requirements", spec + "\n", "pip-url-install")
+        assert fnd("requirements", f"{spec} --hash=sha256:{H}\n") == []
+    only("pip-cmd", "pip install https://example.invalid/x.zip\n", "pip-url-install")
+
+
+def test_r4_url_in_a_value_flag_is_not_an_install_target():
+    assert fnd("pip-cmd", "pip install --require-hashes -r ./reqs.txt -c https://pypi.org/constraints.txt\n") == []
+
+
+def test_r5_cmd_without_require_hashes_is_red():
+    for cmd in ["pip install -r r.txt", "pip3 install --requirement r.txt", "python3 -m pip install -rr.txt", "pip install --requirement=r.txt"]:
+        only("pip-cmd", cmd + "\n", "pip-cmd-no-require-hashes")
+    only("pip-cmd", "echo hi; pip install -r a.txt || true\n", "pip-cmd-no-require-hashes")
+
+
+def test_r5_commands_are_judged_one_by_one():
+    only("pip-cmd", "pip install --require-hashes -r a.txt && pip install -r b.txt\n", "pip-cmd-no-require-hashes")
+    only("pip-cmd", "pip install -r a.txt && pip install -r b.txt\n", "pip-cmd-no-require-hashes", 2)
+
+
+def test_r5_green_forms():
+    assert fnd("pip-cmd", "pip install --require-hashes -r r.txt\npip install pytest\npip --version\n") == []
+    assert fnd("pip-cmd", "pip install \\\n  --require-hashes \\\n  -r r.txt\n") == []
+
+
+def test_r6_lookalikes_stay_green():
+    text = "# requests>=2\n   # indented comment\n-r other.txt\n--requirement other2.txt\n-c c.txt\nrequests==2.31.0  # pin\nflask==3.0.0 ; python_version >= '3.9'\n"
+    assert fnd("requirements", text) == []
+    assert fnd("pip-cmd", "# pip install -r r.txt\necho ok\n") == []
+    assert fnd("pip-cmd", "echo pip is great\n") == []
+
+
+def test_r6_url_fragment_hash_sign_is_not_a_comment():
+    only("requirements", "git+https://example.invalid/x.git#egg=x\n", "pip-url-install")
+
+
+def test_r7_empty_and_comment_only_files_are_red():
+    for text in ["", "   \n\n", "# nothing\n  # still nothing\n", "﻿"]:
+        found = fnd("requirements", text)
+        assert len(found) == 1 and found[0].startswith("malformed:"), (text, found)
+
+
+def test_r7_crlf_and_bom_match_lf():
+    lf = f"a==1 \\\n  --hash=sha256:{H}\nb==2\n--index-url https://example.invalid/s\nc>=1\n"
+    want = fnd("requirements", lf)
+    assert len(want) == 3
+    assert fnd("requirements", lf.replace("\n", "\r\n")) == want
+    assert fnd("requirements", lf.replace("\n", "\r")) == want
+    assert fnd("requirements", "﻿" + lf) == want
+    assert fnd("requirements", "﻿--index-url https://example.invalid/s\na==1\n")[0].startswith("pip-index-override:")
+    assert fnd("requirements", "﻿a==1\n") == []
+    assert fnd("pip-cmd", "﻿pip install -r r.txt\r\n") != []
+
+
+def test_r7_very_long_lines_finish_fast():
+    import time
+    n = 200000
+    cases = [("a" * n + "==1.0\n", None), ("a" * n + "\n", "pip-unpinned"), ("requests==1 " + " " * n + "x\n", "pip-unpinned"),
+             ("#" + " " * n + "\na==1\n", None), ("a==1 " + "\t " * n + "\n", None), ("a==1 [" + "x" * n + "\n", "pip-unpinned")]
+    for text, want in cases:
+        t = time.time()
+        found = fnd("requirements", text)
+        assert time.time() - t < 5
+        if want is None:
+            assert found == [], found
+        else:
+            assert found and all(f.startswith(want + ":") for f in found), found
+    t = time.time()
+    fnd("pip-cmd", "pip install " + "x " * n + "\n")
+    assert time.time() - t < 5
+
+
+def test_r7_long_finding_text_is_truncated():
+    assert len(fnd("requirements", "a" * 200000 + "\n")[0]) < 400
+
+
+def test_r7_duplicates_are_judged_each_time():
+    only("requirements", "requests>=2\nrequests>=2\n", "pip-unpinned", 2)
+    assert fnd("requirements", "requests==2\nrequests==2\n") == []
+    only("pip-cmd", "pip install -r a.txt\npip install -r a.txt\n", "pip-cmd-no-require-hashes", 2)
+
+
+def test_r7_pip_kinds_never_raise_on_odd_text():
+    for kind in ["requirements", "pip-cmd"]:
+        for text in ["\x00", "\\", "\\\n", "-", "--hash=", "--index-url", "-i", "@", "[", "pip install", "pip install -r", "  \\\n  \\\n"]:
+            assert isinstance(fnd(kind, text), list)
+
+
+def test_r7_dangling_index_flag_is_red():
+    only("requirements", "--index-url\nrequests==2\n", "pip-index-override")
+
+
+def test_r8_every_pip_class_prints_full_count():
+    table = evaluate.results().splitlines()
+    for cls in ["pip-unpinned", "pip-no-hash", "pip-index-override", "pip-url-install", "pip-cmd-no-require-hashes"]:
+        row = [l for l in table if l.startswith(f"| {cls} |")]
+        assert len(row) == 1, cls
+        got, total = row[0].split("|")[2].strip().split("/")
+        assert got == total and int(total) >= 2, row
+    ctl = table[-1].split("|")[3].strip().split("/")
+    assert ctl[0] == ctl[1] and int(ctl[1]) >= 12, table[-1]
