@@ -13,12 +13,12 @@ An AI coding agent can add a dependency or edit a CI file and a hostile release 
 | Ticket | supply-chain-lockdown 2026-10-25 |
 | Status | LIVE |
 | Severity of a false pass | An unpinned dependency, an install script, a missing integrity hash, an unpinned CI action, an index override, an unpinned or unhashed pip requirement, a pip install from a URL or a `pip install -r` run without `--require-hashes` is merged because the gate printed all-N/N, and a hostile release reaches the build. |
-| Scope (in) | Static text and JSON rules over seven manifest kinds: package.json, npm lockfile, npmrc, CI workflow text and shell commands (classes range, integrity, install-script, ignore-scripts, ci-pin, index-override), plus pip requirements files and shell or CI pip commands (classes pip-unpinned, pip-no-hash, pip-index-override, pip-url-install, pip-cmd-no-require-hashes; requirements in SPEC.md). |
+| Scope (in) | Static text and JSON rules over seven manifest kinds: package.json, npm lockfile, npmrc, CI workflow text and shell commands (classes range, integrity, install-script, ignore-scripts, ci-pin, index-override, remote-exec), plus pip requirements files and shell or CI pip commands (classes pip-unpinned, pip-no-hash, pip-index-override, pip-url-install, pip-cmd-no-require-hashes; requirements in SPEC.md). |
 | Out of scope | Registry resolution (no lookup against PyPI or npm), hash verification against a published artifact (a hash is judged by its text shape only), mirrors set in a config file, pip.conf and PIP_* environment variables, `-r` includes, and any manifest shape not listed in Scope (see Limitations). |
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-02 |
 | Last verified | 2026-12-04, `\| control \| - \| 12/12 \|` |
-| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 mutants.py`, last line `mutants killed 54/54` |
+| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 mutants.py`, last line `mutants killed 66/66` |
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
 
@@ -81,7 +81,7 @@ python3 -m pytest -q
 | control | - | 12/12 |
 ```
 
-4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, loosens one rule at a time in `checks.py` (13 npm and CI rules, 41 pip rules) and requires the tests to go red. PASS ends with `mutants killed 54/54`.
+4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, loosens one rule at a time in `checks.py` (28 npm and CI rules, 38 pip rules) and requires the tests to go red. PASS ends with `mutants killed 66/66`.
 
 ## Abnormal procedure
 
@@ -106,7 +106,7 @@ The gate printed PASS but a hostile or unpinned change reached a build.
 Every planted case in cases.jsonl must be flagged with exactly its own class. The twelve controls (pin-ok, lock-ok, npmrc-ok, ci-ok, shell-ok and the seven pipok-* cases) must stay GREEN.
 
 - range: range-caret, range-tilde, range-star, range-latest, range-gte. A dependency that is a caret, tilde, wildcard, tag or open comparison is RED; only an exact version passes.
-- integrity: nohash-missing, nohash-empty. A lockfile entry with no integrity hash, or an empty one, is RED.
+- integrity: nohash-missing, nohash-empty. A lockfile entry with no integrity hash, or an empty one, is RED. A bundled entry (`inBundle: true`) ships inside its parent's tarball, so it is GREEN only when the nearest ancestor that is not bundled carries a sha hash; a top-level entry marked bundled, or one under an unhashed parent, stays RED.
 - install-script: script-pre, script-install, script-post. A manifest that defines preinstall, install or postinstall is RED.
 - ignore-scripts: npmrc-missing, npmrc-false, npmrc-empty. A package config that does not set ignore-scripts=true is RED, including an empty file.
 - ci-pin: ci-tag, ci-branch, ci-short-sha, ci-unpinned. A workflow step that is not pinned to a full 40-hex commit is RED.
@@ -176,7 +176,7 @@ Measured on 2026-12-04 on macOS by running both oracles from the repo root. Each
 Last line of `python3 mutants.py`:
 
 ```text
-mutants killed 54/54
+mutants killed 66/66
 ```
 
 ## Change log

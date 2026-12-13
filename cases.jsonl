@@ -30,7 +30,7 @@
 {"id": "pipok-lookalike", "class": "control", "kind": "requirements", "bad": false, "text": "# requests>=2\n-r other.txt\n-c constraints.txt\n--index-url https://pypi.org/simple\nrequests==2.31.0  # pinned\n"}
 {"id": "pipok-marker", "class": "control", "kind": "requirements", "bad": false, "text": "requests==2.31.0 ; python_version >= \"3.9\"\n"}
 {"id": "pipok-url-hashed", "class": "control", "kind": "requirements", "bad": false, "text": "x @ https://example.invalid/x-1.0.tar.gz --hash=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"}
-{"id": "pipok-cmd", "class": "control", "kind": "pip-cmd", "bad": false, "text": "# pip install -r legacy.txt\npip install --require-hashes -r requirements.txt\npip install pytest\n"}
+{"id": "pipok-cmd", "class": "control", "kind": "pip-cmd", "bad": false, "text": "# pip install -r legacy.txt\npip install --require-hashes -r requirements.txt\npip install pytest==8.3.4\n"}
 {"id": "pipok-cmd-ci", "class": "control", "kind": "pip-cmd", "bad": false, "text": "steps:\n  - run: pip install --require-hashes -r requirements.txt\n  - run: echo \"pip is great\"\n  - run: python3 -m pip install --index-url https://pypi.org/simple/ --require-hashes -r r.txt\n"}
 {"id": "pipu-bare", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests\n"}
 {"id": "pipu-gte", "class": "pip-unpinned", "kind": "requirements", "bad": true, "text": "requests>=2.0\n"}

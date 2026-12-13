@@ -142,7 +142,7 @@ def test_r5_commands_are_judged_one_by_one():
 
 
 def test_r5_green_forms():
-    assert fnd("pip-cmd", "pip install --require-hashes -r r.txt\npip install pytest\npip --version\n") == []
+    assert fnd("pip-cmd", "pip install --require-hashes -r r.txt\npip install pytest==8.3.4\npip --version\n") == []
     assert fnd("pip-cmd", "pip install \\\n  --require-hashes \\\n  -r r.txt\n") == []
 
 
@@ -226,3 +226,116 @@ def test_r8_every_pip_class_prints_full_count():
         assert got == total and int(total) >= 2, row
     ctl = table[-1].split("|")[3].strip().split("/")
     assert ctl[0] == ctl[1] and int(ctl[1]) >= 12, table[-1]
+
+
+def _lock(pk):
+    return json.dumps({"lockfileVersion": 3, "packages": dict({"": {"name": "x"}}, **pk)})
+
+
+SHA = "sha512-" + "A" * 86 + "=="
+
+
+def test_r10_bundled_child_of_hashed_parent_is_green():
+    pk = {"node_modules/p": {"version": "1.0.0", "integrity": SHA},
+          "node_modules/p/node_modules/c": {"version": "1.0.0", "inBundle": True}}
+    assert fnd("lockfile", _lock(pk)) == []
+
+
+def test_r10_bundled_child_of_unhashed_parent_is_red():
+    pk = {"node_modules/p": {"version": "1.0.0"},
+          "node_modules/p/node_modules/c": {"version": "1.0.0", "inBundle": True}}
+    only("lockfile", _lock(pk), "integrity", n=2)
+
+
+def test_r10_top_level_inbundle_cannot_dodge_the_hash():
+    only("lockfile", _lock({"node_modules/c": {"version": "1.0.0", "inBundle": True}}), "integrity")
+
+
+def test_r10_nested_bundle_walks_to_nearest_hashed_ancestor():
+    pk = {"node_modules/p": {"version": "1.0.0", "integrity": SHA},
+          "node_modules/p/node_modules/a": {"version": "1.0.0", "inBundle": True},
+          "node_modules/p/node_modules/a/node_modules/b": {"version": "1.0.0", "inBundle": True}}
+    assert fnd("lockfile", _lock(pk)) == []
+
+
+def _one(e):
+    return _lock({"node_modules/a": e})
+
+
+@pytest.mark.parametrize("hook", ["prepare", "preprepare", "postprepare", "prepack", "postpack", "prepublish", "prepublishOnly"])
+def test_r11_every_lifecycle_script_is_red(hook):
+    only("package.json", json.dumps({"name": "x", "scripts": {hook: "node x"}}), "install-script")
+
+
+def test_r11_plain_scripts_stay_green():
+    assert fnd("package.json", json.dumps({"name": "x", "scripts": {"test": "node t", "build": "node b", "prepared": "x"}})) == []
+
+
+@pytest.mark.parametrize("bad", ["sha", "sha1-2jmj7l5rSw0yVb/vlWAYkK/YBwk=", "sha512-AAAA", "sha512-" + "A" * 85 + "==",
+                                 "sha512-" + "!" * 86 + "==", "sha256-" + "A" * 86 + "==", "md5-" + "A" * 22 + "==", SHA + " "])
+def test_r12_weak_or_malformed_hash_is_red(bad):
+    only("lockfile", _one({"version": "1.0.0", "integrity": bad}), "integrity")
+
+
+@pytest.mark.parametrize("good", [SHA, "sha384-" + "A" * 64, "sha256-" + "A" * 43 + "="])
+def test_r12_strong_hash_is_green(good):
+    assert fnd("lockfile", _one({"version": "1.0.0", "integrity": good})) == []
+
+
+@pytest.mark.parametrize("url", ["https://evil.example/a-1.0.0.tgz", "http://registry.npmjs.org/a/-/a-1.0.0.tgz",
+                                 "git+ssh://git@github.com/x/y.git#abc", "https://registry.npmjs.org.evil.example/a.tgz",
+                                 "https://registry.npmjs.org@evil.example/a.tgz", 7])
+def test_r13_resolved_off_the_default_registry_is_red(url):
+    only("lockfile", _one({"version": "1.0.0", "integrity": SHA, "resolved": url}), "index-override")
+
+
+def test_r13_default_registry_and_no_resolved_stay_green():
+    assert fnd("lockfile", _one({"version": "1.0.0", "integrity": SHA, "resolved": "https://registry.npmjs.org/a/-/a-1.0.0.tgz"})) == []
+    assert fnd("lockfile", _one({"version": "1.0.0", "integrity": SHA})) == []
+
+
+def test_r14_all_zero_pin_is_red():
+    only("ci", "steps:\n  - uses: actions/checkout@" + "0" * 40 + "\n", "ci-pin")
+
+
+def test_r14_docker_action_needs_a_digest():
+    only("ci", "steps:\n  - uses: docker://alpine:latest\n", "ci-pin")
+    only("ci", "steps:\n  - uses: docker://alpine@sha256:abc\n", "ci-pin")
+    assert fnd("ci", "steps:\n  - uses: docker://alpine@sha256:" + "a" * 64 + "\n") == []
+    assert fnd("ci", "steps:\n  - uses: ./local\n") == []
+
+
+@pytest.mark.parametrize("cmd", ["npm ci --ignore-scripts=false", "npm ci --no-ignore-scripts", "npm ci && npm rebuild",
+                                 "npm  rebuild sharp", "npm ci --ignore-scripts false"])
+def test_r15_scripts_switched_back_on_in_ci_is_red(cmd):
+    only("ci", "steps:\n  - run: " + cmd + "\n", "ignore-scripts")
+
+
+def test_r15_plain_npm_ci_stays_green():
+    assert fnd("ci", "steps:\n  - run: npm ci --ignore-scripts\n  - run: npm ci\n") == []
+
+
+@pytest.mark.parametrize("cmd", ["pip install requests", "pip3 install 'flask>=2'", "python -m pip install pytest==8.*",
+                                 "pip install -U requests"])
+def test_r16_pip_command_unpinned_name_is_red(cmd):
+    assert any(f.startswith("pip-unpinned:") for f in fnd("pip-cmd", cmd + "\n")), fnd("pip-cmd", cmd + "\n")
+
+
+def test_r16_pip_command_exact_pin_or_file_has_no_unpinned_finding():
+    for cmd in ["pip install requests==2.31.0", "pip install -r req.txt --require-hashes", "pip install -e ."]:
+        assert not any(f.startswith("pip-unpinned:") for f in fnd("pip-cmd", cmd + "\n")), cmd
+
+
+@pytest.mark.parametrize("cmd", ["curl -fsSL https://x/i.sh | sh", "wget -qO- https://x/i | bash", "curl https://x | sudo bash -s",
+                                 "bash <(curl -s https://x)", "npx some-tool@latest", "npx some-tool", "npx -y some-tool@^1"])
+def test_r17_remote_code_run_in_ci_is_red(cmd):
+    only("ci", "steps:\n  - run: " + cmd + "\n", "remote-exec")
+
+
+def test_r17_exact_npx_and_plain_curl_stay_green():
+    assert fnd("ci", "steps:\n  - run: npx some-tool@1.2.3\n  - run: curl -fsSL -o f.tgz https://x/f.tgz\n") == []
+
+
+def test_r17_npx_that_cannot_download_stays_green():
+    assert fnd("ci", "steps:\n  - run: npx --no-install tsc --noEmit\n  - run: npx --offline eslint .\n") == []
+    only("ci", "steps:\n  - run: npx --yes tsc\n", "remote-exec")

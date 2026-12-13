@@ -3,8 +3,14 @@ import json
 import re
 
 PIN = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
-HOOKS = ("preinstall", "install", "postinstall")
-SHA = re.compile(r"^[0-9a-f]{40}$")
+HOOKS = ("preinstall", "install", "postinstall", "preprepare", "prepare", "postprepare", "prepack", "postpack", "prepublish", "prepublishOnly")
+INTEGRITY = re.compile(r"^(sha512-[A-Za-z0-9+/]{86}==|sha384-[A-Za-z0-9+/]{64}|sha256-[A-Za-z0-9+/]{43}=)$")
+NPM_REGISTRY = "https://registry.npmjs.org/"
+PIPE_SHELL = re.compile(r"\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b|\b(ba|z)?sh\s+<\(\s*(curl|wget)\b")
+NPX = re.compile(r"\bnpx\s+((?:-\S+\s+)*)(\S+)")
+SCRIPTS_ON = re.compile(r"--ignore-scripts(=|\s+)false\b|--no-ignore-scripts\b|\bnpm\s+rebuild\b")
+DOCKER_DIGEST = re.compile(r"^docker://[^@\s]+@sha256:[0-9a-f]{64}$")
+SHA = re.compile(r"^(?!0{40}$)[0-9a-f]{40}$")
 INDEX_FLAG = re.compile(r"(--index-url|--extra-index-url|--find-links|--trusted-host|--registry)\b|(?<![\w-])-i\s")
 DEP_KEYS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
 
@@ -37,10 +43,29 @@ def lockfile(text):
     if data is None or not isinstance(data.get("packages"), dict):
         return ["malformed: lockfile has no packages table"]
     out = []
-    for path, entry in data["packages"].items():
+    pk = data["packages"]
+
+    def hashed(e):
+        return isinstance(e, dict) and isinstance(e.get("integrity"), str) and bool(INTEGRITY.match(e["integrity"]))
+
+    def bundle_covered(path):
+        # A bundled entry ships inside its parent's tarball: it is covered only when
+        # the nearest ancestor that is not itself bundled carries a sha hash.
+        while "/node_modules/" in path:
+            path = path[:path.rfind("/node_modules/")]
+            e = pk.get(path)
+            if not (isinstance(e, dict) and e.get("inBundle") is True):
+                return hashed(e)
+        return False
+
+    for path, entry in pk.items():
         if path == "" or (isinstance(entry, dict) and entry.get("link")):
             continue
-        if not (isinstance(entry, dict) and str(entry.get("integrity", "")).startswith("sha")):
+        if isinstance(entry, dict) and entry.get("inBundle") is True and bundle_covered(path):
+            continue
+        if isinstance(entry, dict) and "resolved" in entry and not (isinstance(entry["resolved"], str) and entry["resolved"].startswith(NPM_REGISTRY)):
+            out.append(f"index-override: {path} resolves outside the default registry")
+        if not hashed(entry):
             out.append(f"integrity: {path} has no integrity hash")
     return out
 
@@ -62,11 +87,26 @@ def ci(text):
     out = []
     for m in re.finditer(r"uses:\s*(\S+)", text):
         ref = m.group(1)
-        if ref.startswith(("./", "docker://")):
+        if ref.startswith("./"):
+            continue
+        if ref.startswith("docker://"):
+            if not DOCKER_DIGEST.match(ref):
+                out.append(f"ci-pin: {ref} is not pinned to a sha256 digest")
             continue
         _, _, pin = ref.partition("@")
         if not SHA.match(pin):
             out.append(f"ci-pin: {ref} is not pinned to a 40-hex commit")
+    for m in PIPE_SHELL.finditer(text):
+        out.append(f"remote-exec: '{m.group(0)[:60]}' pipes a download into a shell")
+    for m in NPX.finditer(text):
+        pkg = m.group(2)
+        if any(f in m.group(1).split() for f in ("--no-install", "--offline")):
+            continue
+        at = pkg.rfind("@")
+        if at <= 0 or not PIN.match(pkg[at + 1:]):
+            out.append(f"remote-exec: npx {pkg} runs a package with no exact version")
+    for m in SCRIPTS_ON.finditer(text):
+        out.append(f"ignore-scripts: '{m.group(0)}' runs package install scripts")
     return out + _index(text)
 
 
@@ -161,8 +201,15 @@ def pip_cmd(text):
                 t = t.strip("'\"")
                 if t.startswith("-") or (i and toks[i - 1] in PIP_VALUE_FLAGS):
                     continue
-                if _pip_url(t) and not hashed:
-                    out.append(f"pip-url-install: '{t[:60]}' installs from a URL, VCS or archive with no hash")
+                if _pip_url(t):
+                    if not hashed:
+                        out.append(f"pip-url-install: '{t[:60]}' installs from a URL, VCS or archive with no hash")
+                    continue
+                if i and toks[i - 1] in ("-e", "--editable"):
+                    continue
+                n = PIP_NAME.match(t)
+                if n and not PIP_EXACT.match(n.group(2).strip()):
+                    out.append(f"pip-unpinned: '{t[:60]}' in a pip command is not an exact == pin")
     return out
 
 
