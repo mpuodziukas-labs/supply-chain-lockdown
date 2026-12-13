@@ -1,6 +1,6 @@
 # supply-chain-lockdown
 
-Proves: a planted unpinned dependency, install script, unhashed pip requirement or redirected pip index fails the gate. Verify in 60s: python3 evaluate.py
+Proves: each of 46 planted cases (unpinned dependency, install script, unhashed pip requirement, redirected index, unpinned CI action) fails the gate and 12 clean look-alikes pass; run on my own 234 real manifests it flagged 9, each a real gap. Verify in under 5s: python3 evaluate.py
 
 Where this fits: NIST SP 800-53 Rev. 5 families Configuration Management; Supply Chain Risk Management (family names only, no control text claimed). Sources in SOURCES.md.
 
@@ -17,8 +17,8 @@ An AI coding agent can add a dependency or edit a CI file and a hostile release 
 | Out of scope | Registry resolution (no lookup against PyPI or npm), hash verification against a published artifact (a hash is judged by its text shape only), mirrors set in a config file, pip.conf and PIP_* environment variables, `-r` includes, and any manifest shape not listed in Scope (see Limitations). |
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-02 |
-| Last verified | 2026-12-04, `\| control \| - \| 12/12 \|` |
-| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 mutants.py`, last line `mutants killed 67/67` |
+| Last verified | 2026-12-13, `\| control \| - \| 12/12 \|`, `146 passed`, `mutants killed 67/67`. Any commit to checks.py, cases.jsonl or tests/ voids this stamp until all three oracles are re-run. |
+| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 -m pytest -q`, `146 passed`; `python3 mutants.py`, last line `mutants killed 67/67` |
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
 
@@ -32,10 +32,12 @@ python3 mutants.py
 ## Run it (60s)
 
 ```bash
-python3 -m pip install pytest
+python3 -m pip install --require-hashes -r requirements-dev.txt
 python3 evaluate.py
 python3 -m pytest -q
 ```
+
+The install line follows this repo's own pip rules: every test dependency is pinned with `==` and a sha256 hash. Measured on 2026-12-13: `evaluate.py` under 1s, the test suite 0.8s.
 
 `python3 evaluate.py` printed:
 
@@ -56,7 +58,7 @@ python3 -m pytest -q
 | control | - | 12/12 |
 ```
 
-`python3 -m pytest -q` prints a passed count with no failures.
+`python3 -m pytest -q` prints `146 passed`. That includes a seeded fuzz test (`random.Random(1337)`, 300 pip commands padded with random global options, each must be caught, and each with `--require-hashes` must pass) and a chaos test (junk, empty, NUL, surrogate and 100000-character input for all 7 manifest kinds must return a list of findings, never raise). Same seed, same inputs, so a failure replays exactly.
 
 ## Normal procedure
 
@@ -90,7 +92,7 @@ python3 -m pytest -q
 | `evaluate.py` exits with code one and a planted column is short | A rule in `checks.py` no longer flags a case with exactly its class, or a case in `cases.jsonl` changed class | Find the short class, then run `python3 -c "import checks; print(checks.scan('package.json', '{}'))"` style probes on the case text from `cases.jsonl` and compare with the case label | `python3 evaluate.py` |
 | The control column is short | A clean manifest is now flagged, so a rule became too broad | Read which control case (pin-ok, lock-ok, npmrc-ok, ci-ok, shell-ok, or one of the seven pipok-* cases) is flagged and narrow the rule in `checks.py` | `python3 evaluate.py` |
 | `mutants.py` prints a LIVE line | A loosened rule that the tests do not detect, which is a gap in `tests/test_proof.py` | Add or tighten a test until that line prints RED | `python3 mutants.py` |
-| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install pytest`, or update the pattern in `mutants.py` | `python3 mutants.py` |
+| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install --require-hashes -r requirements-dev.txt`. If the message is `pattern matched`, a source line a mutant edits has moved: update that mutant's search text in `mutants.py` so it matches `checks.py` exactly once | `python3 mutants.py` |
 | The table in the test and the printed table differ | `evaluate.py` output drifted from what `tests/test_proof.py` expects | Re-run `python3 evaluate.py`, then update the expectation only if the change is intended | `python3 -m pytest -q` |
 
 ## Emergency procedure
@@ -127,7 +129,7 @@ The tests also loosen the rules one at a time (range pattern, install-script lis
 
 ## Honesty
 
-This is a small deterministic gate, not a product. The manifests in cases.jsonl are synthetic, written for this repo, and each planted case is labeled with the one class it should trigger. Nothing here came from a real project. I did not test it against real repositories, real registries or real agent output, and I did not measure how often it flags a legitimate manifest outside the twelve controls.
+This is a small deterministic gate, not a product. The manifests in cases.jsonl are synthetic, written for this repo, and each planted case is labeled with the one class it should trigger. The planted cases came from no real project. On 2026-12-13 I ran the gate over every manifest in my own repositories and site (234 files: package.json, lockfiles, .npmrc, CI workflows, requirements files). It flagged 9. I reviewed all 9 and each was a real gap (unpinned CI actions, unpinned pip packages, an unpinned `npx` call, an install hook). I did not hand-audit the 225 that passed, did not test real registries or real agent output, and these repositories are mine, so they are not an independent sample.
 
 ## Limitations
 
@@ -139,7 +141,6 @@ This is a small deterministic gate, not a product. The manifests in cases.jsonl 
 - The pip rules cover requirements files and `pip install` commands only. pyproject.toml, setup.py, Pipfile, poetry and conda files, `--find-links` and local directory installs are not modeled. `===` and a version with a trailing wildcard count as not exact, so they are flagged.
 - A URL requirement is accepted only with a hash on its line. All data for the pip classes is synthetic and written for this repo, and the pip rules were not run against real requirements files.
 - A range is any non-exact version string, including a legitimate git or file spec.
-- The pytest suite was not run for this restructuring; only the two oracles below were run.
 
 ## CI
 
@@ -149,13 +150,14 @@ The workflow in .github/workflows/ci.yml runs `python evaluate.py` and `python -
 
 | Path | Role | Lines |
 |---|---|---|
-| `checks.py` | The scanners (npm, CI, pip) and the `scan` dispatcher | 177 |
+| `checks.py` | The scanners (npm, CI, pip) and the `scan` dispatcher; pure text and regex, no subprocess or network call | 224 |
 | `evaluate.py` | The oracle: scans every case and prints the table | 31 |
-| `mutants.py` | Mutation check: loosens copies of `checks.py` and requires red tests | 107 |
+| `mutants.py` | Mutation check: loosens copies of `checks.py` and requires red tests | 120 |
 | `cases.jsonl` | Planted bad cases and controls, one JSON object per line | 58 |
 | `pytest.ini` | Test configuration | 2 |
-| `tests/test_proof.py` | Proof tests: table matches output, per-rule loosening, pip requirements R1 to R8 | 228 |
-| `SPEC.md` | Numbered requirements, threats, steelman and pre-mortem for the pip classes | 58 |
+| `tests/test_proof.py` | Proof tests: table matches output, per-rule loosening, requirements R1 to R18, seeded fuzz, chaos | 388 |
+| `SPEC.md` | Numbered requirements R1 to R18 (each names its test), threats, steelman and pre-mortem | 79 |
+| `requirements-dev.txt` | Hash-locked test dependencies (pytest and its dependencies) | 102 |
 
 Data flow:
 
@@ -167,7 +169,7 @@ Data flow:
 
 ## Test and mutation evidence
 
-Measured on 2026-12-04 on macOS by running both oracles from the repo root. Each exited with code zero (rc=0). Last line of `python3 evaluate.py`:
+Measured on 2026-12-13 on macOS by running all three oracles from the repo root. Each exited with code zero (rc=0). Last line of `python3 evaluate.py`:
 
 ```text
 | control | - | 12/12 |
@@ -183,6 +185,8 @@ mutants killed 67/67
 
 | Date | Change | Oracle after |
 |---|---|---|
+| 2026-12-13 | R18: pip global options before `install` no longer hide a command; seeded fuzz and chaos tests; README install line hash-locked | `146 passed`; `mutants killed 67/67` |
+| 2026-12-13 | R10 to R17: 17 bypasses from an outside hostile review closed (remote-exec class, npx pins, zero SHA, lifecycle hooks); CI installs with `--require-hashes` | `mutants killed 66/66`; replay of the 17 bypasses caught 17/17 |
 | 2026-12-04 | pip classes added: requirements and pip-command rules, 31 cases, tests R1 to R8, 41 mutants, SPEC.md | `python3 evaluate.py` last line `\| control \| - \| 12/12 \|`; `python3 mutants.py` last line `mutants killed 54/54` |
 | 2026-10-25 | Additive restructuring to the README standard: sections added, no old line altered | `python3 evaluate.py` last line `\| control \| - \| 5/5 \|`; `python3 mutants.py` last line `mutants killed 13/13` |
 | 2026-10-02 | First commits: scanners, planted cases, tests (date from the repo git log) | none: no oracle output was recorded for those commits |
