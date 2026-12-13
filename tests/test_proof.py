@@ -339,3 +339,50 @@ def test_r17_exact_npx_and_plain_curl_stay_green():
 def test_r17_npx_that_cannot_download_stays_green():
     assert fnd("ci", "steps:\n  - run: npx --no-install tsc --noEmit\n  - run: npx --offline eslint .\n") == []
     only("ci", "steps:\n  - run: npx --yes tsc\n", "remote-exec")
+
+
+def test_r18_global_options_before_install():
+    for cmd in ("pip --disable-pip-version-check install -r requirements.txt",
+                "python -m pip --quiet install -r requirements.txt",
+                "pip3.12 -q install -r requirements.txt",
+                "pip --log /tmp/pip.log install -r requirements.txt",
+                "python3 -m pip --no-cache-dir --isolated install pytest"):
+        assert fnd("pip-cmd", cmd), cmd
+    assert fnd("pip-cmd", "pip --quiet install --require-hashes -r requirements-dev.txt") == []
+    assert fnd("pip-cmd", "pip --version") == []
+    assert fnd("pip-cmd", "pip show install") == []
+
+
+def test_r18_fuzz_global_option_padding():
+    import random
+    rng = random.Random(1337)
+    opts = ["-q", "--quiet", "-v", "--isolated", "--no-cache-dir", "--disable-pip-version-check", "--log x.log", "--retries 3"]
+    for _ in range(300):
+        pad = " ".join(rng.sample(opts, rng.randint(1, 4)))
+        head = rng.choice(["pip", "pip3", "python -m pip", "python3 -m pip"])
+        assert fnd("pip-cmd", f"{head} {pad} install -r requirements.txt"), pad
+        assert fnd("pip-cmd", f"{head} {pad} install --require-hashes -r requirements.txt") == [], pad
+
+
+def test_chaos_no_kind_crashes_on_junk():
+    import random
+    rng = random.Random(1337)
+    kinds = ["package.json", "lockfile", "npmrc", "ci", "requirements", "pip-cmd", "shell"]
+    seeds = ["", "{}", "[]", "null", "\x00\x00", "{\"packages\": []}", "{\"packages\": {\"node_modules/a\": 5}}",
+             "{\"lockfileVersion\": 3, \"packages\": {\"\": {}, \"node_modules/a\": {\"integrity\": 7}}}",
+             "-r\n", "--hash=\n", "uses: \n", "pip install " + "a" * 100000, "\ud800".encode("utf-8", "surrogatepass").decode("utf-8", "replace")]
+    alphabet = "{}[]\":,\n -=@/#\\\x00​pipnstallusesrhash0123456789abcdef"
+    for k in kinds:
+        for s in seeds:
+            assert isinstance(checks.scan(k, s), list), (k, s[:20])
+        for _ in range(300):
+            s = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 200)))
+            r = checks.scan(k, s)
+            assert isinstance(r, list) and all(isinstance(x, str) for x in r), (k, s)
+
+
+def test_chaos_junk_lockfile_and_requirements_fail_closed():
+    for s in ("", "{}", "[]", "null", "not json", "{\"packages\": 5}"):
+        assert checks.scan("lockfile", s), s
+    for s in ("", "# only a comment\n", "\n\n"):
+        assert checks.scan("requirements", s), s

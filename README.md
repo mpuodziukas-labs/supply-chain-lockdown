@@ -18,7 +18,7 @@ An AI coding agent can add a dependency or edit a CI file and a hostile release 
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-02 |
 | Last verified | 2026-12-04, `\| control \| - \| 12/12 \|` |
-| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 mutants.py`, last line `mutants killed 66/66` |
+| Oracle | `python3 evaluate.py`, last line `\| control \| - \| 12/12 \|`; `python3 mutants.py`, last line `mutants killed 67/67` |
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
 
@@ -81,7 +81,7 @@ python3 -m pytest -q
 | control | - | 12/12 |
 ```
 
-4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, loosens one rule at a time in `checks.py` (28 npm and CI rules, 38 pip rules) and requires the tests to go red. PASS ends with `mutants killed 66/66`.
+4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, loosens one rule at a time in `checks.py` (28 npm and CI rules, 39 pip rules) and requires the tests to go red. PASS ends with `mutants killed 67/67`.
 
 ## Abnormal procedure
 
@@ -176,7 +176,7 @@ Measured on 2026-12-04 on macOS by running both oracles from the repo root. Each
 Last line of `python3 mutants.py`:
 
 ```text
-mutants killed 66/66
+mutants killed 67/67
 ```
 
 ## Change log

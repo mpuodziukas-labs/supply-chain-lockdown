@@ -50,7 +50,7 @@ MUTANTS = [
     ("pip-cmd-no-require-hashes: --requirement is not recognised", C, 't in ("-r", "--requirement") or', 't in ("-r",) or', P),
     ("pip-cmd-no-require-hashes: --requirement= is not recognised", C, ' or t.startswith("--requirement=")', "", P),
     ("pip-cmd-no-require-hashes: -rFILE is not recognised", C, ' or (t.startswith("-r") and not t.startswith("--"))', "", P),
-    ("pip-cmd-no-require-hashes: pip3 is not recognised", C, r'PIP_INSTALL = re.compile(r"\bpip3?\s+install\b")', r'PIP_INSTALL = re.compile(r"\bpip\s+install\b")', P),
+    ("pip-cmd-no-require-hashes: pip3 is not recognised", C, r'PIP_INSTALL = re.compile(r"\bpip(?:3(?:\.\d+)?)?(?:', r'PIP_INSTALL = re.compile(r"\bpip(?:', P),
     ("pip-cmd-no-require-hashes: chained commands are judged as one", C, r'for seg in re.split(r"&&|\|\||;|\|", line):', "for seg in [line]:", P),
     ("pip reading: a backslash continuation is not joined", C, r'        if raw.endswith("\\") and not raw.lstrip().startswith("#"):', "        if False:", P),
     ("pip reading: a comment line joins the next line", C, ' and not raw.lstrip().startswith("#")', "", P),
@@ -74,6 +74,7 @@ MUTANTS = [
     ("ignore-scripts: npm rebuild is accepted", C, '|\\bnpm\\s+rebuild\\b")', '")', P),
     ("remote-exec: curl piped to a shell is accepted", C, "    for m in PIPE_SHELL.finditer(text):", "    for m in []:", P),
     ("remote-exec: npx with no version is accepted", C, "        if at <= 0 or not PIN.match(pkg[at + 1:]):", "        if False:", P),
+    ("pip-cmd: global options before install hide the command", C, '(?:\\s+-[^\\s=]+(?:=\\S+|\\s+(?!install\\b)[^\\s-]\\S*)?)*\\s+install', '\\s+install', P),
     ("pip-cmd: an unpinned name in a command is accepted", C, "                if n and not PIP_EXACT.match(n.group(2).strip()):", "                if False:", P),
 ]
 

@@ -75,3 +75,5 @@ Pre-mortem: how it fails in front of a screener.
 | mutants | `make mutants` | exit 1 if any mutant survives or if fewer than 3 are defined |
 | regen | `make regen` | nothing is generated, a cold clone stays clean |
 | check | `make check` | every tracked python file compiles and SPEC.md exists |
+
+- R18. A pip command with global options between `pip` and `install` (`pip --quiet install`, `python -m pip --log x install`, `pip3.12 -q install`) is checked exactly like `pip install`. Found by our own red-team lane (RT-S3, RT-S4). A seeded fuzz test pads 300 commands with random global options; a chaos test feeds junk to all 7 manifest kinds and requires a list back, never an exception.

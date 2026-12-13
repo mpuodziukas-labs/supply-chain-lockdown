@@ -116,7 +116,7 @@ PIP_COMMENT = re.compile(r"(^|\s)#.*$")
 PIP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,._ -]*\])?\s*(.*)$")
 PIP_EXACT = re.compile(r"^==\s*[^\s,*;]+$")
 PIP_ARCHIVE = re.compile(r"^(git|hg|svn|bzr)\+|^file:|\.(whl|tar\.gz|tgz|zip)$", re.I)
-PIP_INSTALL = re.compile(r"\bpip3?\s+install\b")
+PIP_INSTALL = re.compile(r"\bpip(?:3(?:\.\d+)?)?(?:\s+-[^\s=]+(?:=\S+|\s+(?!install\b)[^\s-]\S*)?)*\s+install\b")
 PIP_DEFAULT_INDEX = "https://pypi.org/simple"
 PIP_VALUE_FLAGS = ("-r", "--requirement", "-c", "--constraint", "-i", "--index-url", "--extra-index-url",
                    "-f", "--find-links", "-t", "--target", "--prefix", "--root", "--src")
