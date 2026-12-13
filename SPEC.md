@@ -33,13 +33,13 @@ Only the pip classes are specified here. The npm and CI classes are described in
 
 | Threat | Class that answers it | Requirement |
 |---|---|---|
-| A range lets a hostile new release in | pip-unpinned | R1 |
-| A pinned name with no hash lets a swapped artifact in | pip-no-hash | R2 |
-| A private name resolved from a public index (dependency confusion) | pip-index-override | R3 |
-| An install from a URL or repository head skips the index and its hashes | pip-url-install | R4 |
-| A hash file exists but CI never enforces it | pip-cmd-no-require-hashes | R5 |
-| A harmless-looking line trips the gate and the gate gets switched off | benign look-alikes | R6 |
-| A byte order mark, CRLF or a continuation hides a line from the gate | hostile input | R7 |
+| A range lets a hostile new release in | pip-unpinned | `R1` |
+| A pinned name with no hash lets a swapped artifact in | pip-no-hash | `R2` |
+| A private name resolved from a public index (dependency confusion) | pip-index-override | `R3` |
+| An install from a URL or repository head skips the index and its hashes | pip-url-install | `R4` |
+| A hash file exists but CI never enforces it | pip-cmd-no-require-hashes | `R5` |
+| A harmless-looking line trips the gate and the gate gets switched off | benign look-alikes | `R6` |
+| A byte order mark, CRLF or a continuation hides a line from the gate | hostile input | `R7` |
 
 ## Out of scope
 
@@ -56,3 +56,13 @@ Pre-mortem: how it fails in front of a screener.
 - A screener feeds a pinned file that uses a form not listed here (for example `===`), and the gate flags it as unpinned or misses a variant.
 - A screener asks what happens to `-r` includes, and the answer is that they are skipped, so a hash-less included file passes.
 - A screener points out that the mutant list is finite, so a weakening that is not listed is not shown to be caught.
+
+## Commands
+
+| step | command | what it proves |
+|---|---|---|
+| oracle | `python3 evaluate.py` | the evaluator output matches the README results |
+| tests | `make test` | the steps in the Makefile test target pass; it prints `need: pip install pytest` and exits 1 when pytest is missing |
+| mutants | `make mutants` | exit 1 if any mutant survives or if fewer than 3 are defined |
+| regen | `make regen` | nothing is generated, a cold clone stays clean |
+| check | `make check` | every tracked python file compiles and SPEC.md exists |

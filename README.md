@@ -190,3 +190,5 @@ mutants killed 54/54
 ## License
 
 MIT, see LICENSE.
+
+Requirements: Python 3, pytest
