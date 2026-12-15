@@ -22,6 +22,10 @@ An AI coding agent can add a dependency or edit a CI file and a hostile release 
 | Dependencies | Runtime: Python 3 standard library only. Test: pytest. |
 | Supported platforms | macOS (both oracles measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
 
+## Selftest
+
+`make selftest` runs the planted-bug check: each planted bug must make the tests fail.
+
 ## Quick start
 
 ```bash
