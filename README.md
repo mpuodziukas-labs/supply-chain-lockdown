@@ -1,6 +1,6 @@
 # supply-chain-lockdown
 
-Proves: each of 46 planted cases (unpinned dependency, install script, unhashed pip requirement, redirected index, unpinned CI action) fails the gate and 12 clean look-alikes pass; run on my own 234 real manifests it flagged 9, each a real gap. Verify in under 5s: python3 evaluate.py
+Shows: each of 46 planted cases (unpinned dependency, install script, unhashed pip requirement, redirected index, unpinned CI action) fails the gate and 12 clean look-alikes pass; run on my own 234 real manifests it flagged 9, each a real gap. Run it in under 5s: python3 evaluate.py
 
 Where this fits: NIST SP 800-53 Rev. 5 families Configuration Management; Supply Chain Risk Management (family names only, no control text claimed). Sources in SOURCES.md.
 
@@ -103,7 +103,7 @@ The gate printed PASS but a hostile or unpinned change reached a build.
 2. Replay: pass the offending manifest text to `checks.scan` with its kind. If it returns an empty list, add it to `cases.jsonl` as a planted case labeled with the one class it should trigger, fix or add the rule in `checks.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
 3. Tell: the owner (michael@puodziukas.dev) and every team that builds through this gate. Name the missing rule and the Limitations item that covers it.
 
-## What each planted RED case proves
+## What each planted RED case shows
 
 Every planted case in cases.jsonl must be flagged with exactly its own class. The twelve controls (pin-ok, lock-ok, npmrc-ok, ci-ok, shell-ok and the seven pipok-* cases) must stay GREEN.
 
