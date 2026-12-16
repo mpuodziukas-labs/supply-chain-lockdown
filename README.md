@@ -1,10 +1,32 @@
 # supply-chain-lockdown
 
-Shows: each of 46 planted cases (unpinned dependency, install script, unhashed pip requirement, redirected index, unpinned CI action) fails the gate and 12 clean look-alikes pass; run on my own 234 real manifests it flagged 9, each a real gap. Run it in under 5s: python3 evaluate.py
+Shows: each of 46 planted cases (unpinned dependency, install script, unhashed pip requirement, redirected index, unpinned CI action) fails the gate. 12 clean look-alikes pass. Run on my own 234 real manifests, it flagged 9, each a real gap. Run it in under 5s: python3 evaluate.py
+
+<!-- if-then:begin sha=bf816f76 -->
+Fails dependency and CI files with unpinned versions, install scripts or bad indexes.
+
+| if | then | expect |
+|---|---|---|
+| you want to see every planted bad case fail the gate and the clean look-alikes pass; the evaluator exits 0 | run `python3 evaluate.py` | exit 0, last lines below |
+
+```text
+| pip-no-hash | 4/4 | - |
+| pip-index-override | 5/5 | - |
+| pip-url-install | 5/5 | - |
+| pip-cmd-no-require-hashes | 5/5 | - |
+| control | - | 12/12 |
+```
+
+| caught | limit |
+|---|---|
+| 46 planted cases caught across 11 classes, each N/N; control 12/12 clean look-alikes pass | Static text rules; a made-up sha256 digest of the right shape passes. |
+
+Exit 0 means these checks passed on this repo's own cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Where this fits: NIST SP 800-53 Rev. 5 families Configuration Management; Supply Chain Risk Management (family names only, no control text claimed). Sources in SOURCES.md.
 
-An AI coding agent can add a dependency or edit a CI file and a hostile release reaches the build before any human reads the diff. The team that owns the build pays for it, through a compromised pipeline, a rotated set of credentials and a rebuilt release.
+An AI coding agent can add a dependency or edit a CI file. A hostile release then reaches the build before any human reads the diff. The team that owns the build pays for it, through a compromised pipeline, a rotated set of credentials and a rebuilt release.
 
 ## Ticket
 
@@ -62,7 +84,7 @@ The install line follows this repo's own pip rules: every test dependency is pin
 | control | - | 12/12 |
 ```
 
-`python3 -m pytest -q` prints `146 passed`. That includes a seeded fuzz test (`random.Random(1337)`, 300 pip commands padded with random global options, each must be caught, and each with `--require-hashes` must pass) and a chaos test (junk, empty, NUL, surrogate and 100000-character input for all 7 manifest kinds must return a list of findings, never raise). Same seed, same inputs, so a failure replays exactly.
+`python3 -m pytest -q` prints `146 passed`. That includes a seeded fuzz test (`random.Random(1337)`, 300 pip commands padded with random global options, each must be caught, and each with `--require-hashes` must pass). It also includes a chaos test. Junk, empty, NUL, surrogate and 100000-character input for all 7 manifest kinds must return a list of findings, never raise. Same seed, same inputs, so a failure replays exactly.
 
 ## Normal procedure
 
@@ -87,7 +109,7 @@ The install line follows this repo's own pip rules: every test dependency is pin
 | control | - | 12/12 |
 ```
 
-4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory, loosens one rule at a time in `checks.py` (28 npm and CI rules, 39 pip rules) and requires the tests to go red. PASS ends with `mutants killed 67/67`.
+4. Run `python3 mutants.py` to prove the tests can fail. It copies the repo to a temporary directory. It loosens one rule at a time in `checks.py` (28 npm and CI rules, 39 pip rules). It requires the tests to go red. PASS ends with `mutants killed 67/67`.
 
 ## Abnormal procedure
 
@@ -104,7 +126,7 @@ The install line follows this repo's own pip rules: every test dependency is pin
 The gate printed PASS but a hostile or unpinned change reached a build.
 
 1. Freeze: stop merging dependency and CI changes on the strength of this gate, and record the repo commit and the manifest that slipped through.
-2. Replay: pass the offending manifest text to `checks.scan` with its kind. If it returns an empty list, add it to `cases.jsonl` as a planted case labeled with the one class it should trigger, fix or add the rule in `checks.py`, and add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
+2. Replay: pass the offending manifest text to `checks.scan` with its kind. If it returns an empty list, add it to `cases.jsonl` as a planted case labeled with the one class it should trigger. Fix or add the rule in `checks.py`. Add a mutant to `mutants.py`. Then run `python3 evaluate.py` and `python3 mutants.py` and expect every count N/N.
 3. Tell: the owner (michael@puodziukas.dev) and every team that builds through this gate. Name the missing rule and the Limitations item that covers it.
 
 ## What each planted RED case shows
@@ -112,35 +134,35 @@ The gate printed PASS but a hostile or unpinned change reached a build.
 Every planted case in cases.jsonl must be flagged with exactly its own class. The twelve controls (pin-ok, lock-ok, npmrc-ok, ci-ok, shell-ok and the seven pipok-* cases) must stay GREEN.
 
 - range: range-caret, range-tilde, range-star, range-latest, range-gte. A dependency that is a caret, tilde, wildcard, tag or open comparison is RED; only an exact version passes.
-- integrity: nohash-missing, nohash-empty. A lockfile entry with no integrity hash, or an empty one, is RED. A bundled entry (`inBundle: true`) ships inside its parent's tarball, so it is GREEN only when the nearest ancestor that is not bundled carries a sha hash; a top-level entry marked bundled, or one under an unhashed parent, stays RED.
+- integrity: nohash-missing, nohash-empty. A lockfile entry with no integrity hash, or an empty one, is RED. A bundled entry (`inBundle: true`) ships inside its parent's tarball. So it is GREEN only when the nearest ancestor that is not bundled carries a sha hash. A top-level entry marked bundled, or one under an unhashed parent, stays RED.
 - install-script: script-pre, script-install, script-post. A manifest that defines preinstall, install or postinstall is RED.
 - ignore-scripts: npmrc-missing, npmrc-false, npmrc-empty. A package config that does not set ignore-scripts=true is RED, including an empty file.
 - ci-pin: ci-tag, ci-branch, ci-short-sha, ci-unpinned. A workflow step that is not pinned to a full 40-hex commit is RED.
 - index-override: idx-url, idx-extra, idx-short, idx-npm, idx-ci. A command that redirects the package index with a flag is RED, in a shell command or inside a workflow.
 
 - pip-unpinned: pipu-bare, pipu-gte, pipu-compat, pipu-star, pipu-hashed-range. A requirements line with a bare name, `>=`, `~=` or `==2.*` is RED, even when it carries a hash.
-- pip-no-hash: pipn-missing, pipn-flag, pipn-md5, pipn-short. In a file that uses hashes (or says `--require-hashes`) a pinned line with no 64-hex `--hash=sha256:` is RED; an md5 or short digest does not count. The same file without any hash is not flagged, because it is not meant for hash mode.
+- pip-no-hash: pipn-missing, pipn-flag, pipn-md5, pipn-short. In a file that uses hashes (or says `--require-hashes`) a pinned line with no 64-hex `--hash=sha256:` is RED. An md5 or short digest does not count. The same file without any hash is not flagged, because it is not meant for hash mode.
 - pip-index-override: pipi-url, pipi-extra, pipi-short, pipi-cmd, pipi-cmd-ci. `--index-url`, `--extra-index-url` or `-i` pointing anywhere but the default index is RED, in a requirements file or in a pip command.
 - pip-url-install: pipl-git, pipl-direct, pipl-local, pipl-editable, pipl-cmd. A git or direct URL or a local archive with no hash is RED.
 - pip-cmd-no-require-hashes: pipc-plain, pipc-long, pipc-python, pipc-ci, pipc-chain. A `pip install -r` command without `--require-hashes` is RED, each chained command judged on its own.
 
-The pip controls are look-alikes that must stay GREEN: a comment line and a trailing comment, a `-r other.txt` and a `-c` include, `--index-url https://pypi.org/simple`, an environment marker, a hash on a backslash continuation line, a URL requirement that carries a hash, and a comment or echo that only mentions `pip install -r`.
+The pip controls are look-alikes that must stay GREEN: a comment line and a trailing comment, a `-r other.txt` and a `-c` include. Others are `--index-url https://pypi.org/simple`, an environment marker and a hash on a backslash continuation line. The rest are a URL requirement that carries a hash, and a comment or echo that only mentions `pip install -r`.
 
 Malformed JSON, an empty lockfile, an empty requirements file (or one holding only comments and whitespace) and an unknown manifest kind are RED, never skipped.
-Hostile pip input is covered by tests: CRLF and CR line ends, a byte order mark, a 200000 character line (scanned in under 5 seconds) and duplicate entries.
+Tests cover hostile pip input. They include CRLF and CR line ends, a byte order mark, a 200000 character line (scanned in under 5 seconds) and duplicate entries.
 
-The tests also loosen the rules one at a time (range pattern, install-script list, sha length, integrity check, index flag list, ignore-scripts check) and require the table above to change each time. A rule that can be weakened without the table noticing would fail the suite.
+The tests also loosen the rules one at a time and require the table above to change each time. The rules are range pattern, install-script list, sha length, integrity check, index flag list and ignore-scripts check. A rule that can be weakened without the table noticing would fail the suite.
 
 ## Honesty
 
-This is a small deterministic gate, not a product. The manifests in cases.jsonl are synthetic, written for this repo, and each planted case is labeled with the one class it should trigger. The planted cases came from no real project. On 2026-12-13 I ran the gate over every manifest in my own repositories and site (234 files: package.json, lockfiles, .npmrc, CI workflows, requirements files). It flagged 9. I reviewed all 9 and each was a real gap (unpinned CI actions, unpinned pip packages, an unpinned `npx` call, an install hook). I did not hand-audit the 225 that passed, did not test real registries or real agent output, and these repositories are mine, so they are not an independent sample.
+This is a small deterministic gate, not a product. The manifests in cases.jsonl are synthetic, written for this repo, and each planted case is labeled with the one class it should trigger. The planted cases came from no real project. On 2026-12-13 I ran the gate over every manifest in my own repositories and site (234 files: package.json, lockfiles, .npmrc, CI workflows, requirements files). It flagged 9. I reviewed all 9 and each was a real gap (unpinned CI actions, unpinned pip packages, an unpinned `npx` call, an install hook). I did not hand-audit the 225 that passed, and did not test real registries or real agent output. These repositories are mine, so they are not an independent sample.
 
 ## Limitations
 
 - Checks are static text and JSON rules. They do not resolve a lockfile against a registry or verify that a hash matches the published artifact.
 - Only the npm lockfile v3 shape, .npmrc, GitHub Actions workflow text and shell commands are modeled.
 - The index-override rule is a flag match, so a mirror set in a config file rather than a flag is not seen.
-- The pip rules are line and token text rules. They do not resolve a requirement against PyPI and do not check a hash against a real artifact: a hash is accepted when it is `--hash=sha256:` plus 64 lowercase hex characters, so a made-up digest passes.
+- The pip rules are line and token text rules. They do not resolve a requirement against PyPI and do not check a hash against a real artifact. A hash is accepted when it is `--hash=sha256:` plus 64 lowercase hex characters, so a made-up digest passes.
 - pip.conf, PIP_INDEX_URL and PIP_REQUIRE_HASHES are not read, so an index set or hashes enforced through them is not seen. `-r` and `-c` includes are not followed, so a file pulled in by an include is not judged.
 - The pip rules cover requirements files and `pip install` commands only. pyproject.toml, setup.py, Pipfile, poetry and conda files, `--find-links` and local directory installs are not modeled. `===` and a version with a trailing wildcard count as not exact, so they are flagged.
 - A URL requirement is accepted only with a hash on its line. All data for the pip classes is synthetic and written for this repo, and the pip rules were not run against real requirements files.
